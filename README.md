@@ -7,8 +7,9 @@ layer is synthesised; no recordings are used.
 
 ## Get started
 
-Download the repository (**Code > Download ZIP** on GitHub, or `git clone`), then
-open `index.html` in a current browser. There is no server, install or build step.
+**[Use it online](https://peers40.github.io/rain-generator/)**, or download the repository
+(**Code > Download ZIP** on GitHub, or `git clone`) and open `index.html` in a
+current browser. There is no server, install or build step.
 
 ## User manual
 
