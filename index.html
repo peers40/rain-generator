@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rain Generator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌧</text></svg>">
+<style>
+:root {
+  --bg: #0e1113; --panel: #161a1d; --panel-2: #1c2125; --line: #2a3137; --line-2: #36404a;
+  --text: #e7eaed; --muted: #97a1aa; --faint: #6c7680;
+  --accent: #6fb3ff; --accent-ink: #08131f; --accent-soft: rgba(111, 179, 255, .14);
+  --good: #6cc59b; --bad: #ef6f6c; --live: #f2a541;
+  --plot-bg: #05080c; --plot-grid: rgba(255,255,255,.08);
+  --radius: 10px; color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f1f3f5; --panel: #ffffff; --panel-2: #f6f8fa; --line: #dde2e7; --line-2: #ccd3da;
+    --text: #1d2125; --muted: #5d6670; --faint: #8b939b;
+    --accent: #2c6fc0; --accent-ink: #ffffff; --accent-soft: rgba(44, 111, 192, .12);
+    --good: #2f8a5f; --bad: #c2413e; --live: #c4721a;
+    --plot-bg: #0b1016; color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 7px; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--faint); }
+button.primary, button.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 7px; }
+button.ghost:hover { color: var(--text); border-color: var(--line-2); }
+button.ghost.on { background: var(--accent); color: var(--accent-ink); }
+button:disabled { opacity: .45; cursor: default; }
+input[type="text"], input[type="number"], select { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 8px; min-width: 0; }
+input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; }
+input[type="checkbox"] { accent-color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+
+header.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 10px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 16px; margin-right: auto; }
+.brand span { font-weight: 400; color: var(--muted); font-size: 13px; }
+.cluster { display: flex; align-items: center; gap: 6px; }
+.cluster label { color: var(--muted); font-size: 12px; }
+#seed { width: 90px; } #playBtn { min-width: 84px; } #volume { width: 90px; }
+
+main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; padding: 14px 16px 40px; max-width: 1700px; margin: 0 auto; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } #presets { position: static; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.card-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.card-b { padding: 10px 12px; display: grid; gap: 7px; }
+
+#presets { position: sticky; top: 64px; align-self: start; }
+#presetList { max-height: calc(100vh - 200px); overflow: auto; padding: 6px; }
+.gname { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 6px 4px; }
+.pitem { display: flex; align-items: center; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.pitem:hover { background: var(--panel-2); }
+.pitem.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.pitem .pn { flex: 1; } .pitem .del { visibility: hidden; } .pitem:hover .del { visibility: visible; }
+.pfoot { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border-top: 1px solid var(--line); }
+
+.centre { display: grid; gap: 14px; min-width: 0; }
+.toprow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 14px; }
+@media (max-width: 1200px) { .toprow { grid-template-columns: 1fr; } }
+h1 { margin: 0; font-size: 20px; }
+#spec { width: 100%; height: 230px; display: block; border-radius: 8px; }
+.meter { position: relative; height: 10px; background: var(--panel-2); border-radius: 5px; overflow: hidden; margin-top: 8px; }
+#meterFill { position: absolute; inset: 0 auto 0 0; background: var(--accent); width: 0; }
+.meter .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--live); left: calc((60 - 26) / 60 * 100%); }
+#meterText, #status { margin-top: 4px; }
+
+.prow { display: grid; grid-template-columns: 112px minmax(0, 1fr) 74px; align-items: center; gap: 8px; }
+.prow label { color: var(--muted); font-size: 13px; }
+.prow.live label { color: var(--live); }
+.prow .val { text-align: right; font-size: 12px; color: var(--muted); }
+#layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.layer.off .card-b { opacity: .45; }
+.layer .lname { flex: 1; }
+.about { margin-bottom: 4px; }
+.exportGrid { display: grid; gap: 8px; }
+.exportGrid .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 12px; }
+.hint code { background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+#toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; z-index: 20; }
+.toast { background: var(--panel); border: 1px solid var(--line-2); padding: 8px 14px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.toast.err { border-color: var(--bad); } .toast.ok { border-color: var(--good); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">🌧 Rain Generator</div>
+  <div class="cluster">
+    <label for="seed">Seed</label>
+    <input id="seed" type="number" min="0" title="Which random drops: the same seed always gives the same sound">
+    <button id="seedNew" title="Other random drops, same settings">🎲 New</button>
+  </div>
+  <div class="cluster">
+    <button id="playBtn" class="primary" title="Space">▶ Play</button>
+    <label for="volume">Volume</label>
+    <input id="volume" class="vol" type="range" min="0" max="1" step="0.01" value="0.7">
+  </div>
+  <div class="cluster" title="Play an audio file of your own to compare with (the generator is muted meanwhile)">
+    <label>Compare</label>
+    <button id="refLoad" class="ghost">Load file…</button>
+    <button id="refPlay" class="ghost" hidden></button>
+    <input id="refFile" type="file" accept="audio/*" hidden>
+  </div>
+</header>
+
+<main>
+  <aside id="presets" class="card">
+    <div class="card-h">Presets</div>
+    <div id="presetList"></div>
+    <div class="pfoot">
+      <button id="savePreset">Save current…</button>
+      <button id="exportPresets" class="ghost">Export</button>
+      <button id="importPresets" class="ghost">Import</button>
+      <input id="importFile" type="file" accept="application/json" hidden>
+    </div>
+  </aside>
+
+  <div class="centre">
+    <div class="toprow">
+      <section class="card">
+        <div class="card-h"><h1 id="soundTitle">Steady rain</h1></div>
+        <div class="card-b">
+          <canvas id="spec"></canvas>
+          <div class="meter"><div id="meterFill"></div><div class="mark" title="Target level (−26 dB)"></div></div>
+          <div id="meterText" class="small muted">Press Play.</div>
+          <div id="status" class="small muted"></div>
+          <div class="hint">Sliders in <span style="color:var(--live)">orange</span> change the mix at once; the others render the layer again (a moment). Double-click a slider to reset it.</div>
+        </div>
+      </section>
+      <div style="display:grid; gap:14px; align-content:start">
+        <section class="card">
+          <div class="card-h">Whole sound</div>
+          <div id="globalBody" class="card-b"></div>
+        </section>
+        <section class="card">
+          <div class="card-h">Export <span id="folderState" class="muted small" style="margin-left:auto;font-weight:400"></span></div>
+          <div class="card-b exportGrid">
+            <div class="line">
+              <select id="fileName">
+                <option value="rain_light">rain_light</option>
+                <option value="rain_heavy">rain_heavy</option>
+                <option value="custom">other name…</option>
+              </select>
+              <input id="customName" type="text" placeholder="name" hidden style="width:130px">
+              <select id="format"><option value="ogg">.ogg</option><option value="wav">.wav</option></select>
+              <span id="oggQWrap" class="small muted">quality <select id="oggQ"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></span>
+            </div>
+            <label class="small"><input id="levelGame" type="checkbox" checked> Level to an average of −26 dB</label>
+            <div class="line">
+              <button id="downloadBtn" class="primary">Download</button>
+              <button id="folderBtn" title="Pick a folder once; later saves go straight there">Save to folder…</button>
+            </div>
+            <div id="exportInfo" class="small muted"></div>
+            <div class="hint">The loop is seamless: set it to repeat and there is no click at the join.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div id="layers"></div>
+  </div>
+</main>
+<div id="toasts"></div>
+<script src="rain.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
